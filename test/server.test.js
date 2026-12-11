@@ -32,7 +32,7 @@ test("mesa orders are stored and can be managed after login", async () => {
             table: "4",
             customer: "Ana",
             notes: "Sem picante",
-            items: [{ productId: 1, name: "Prato do dia", quantity: 2, unitPrice: 300, details: "" }]
+            items: [{ productId: 1, name: "Nome manipulado", quantity: 2, unitPrice: 300, details: "" }]
         })
     });
     assert.equal(submitted.status, 201);
@@ -56,7 +56,9 @@ test("mesa orders are stored and can be managed after login", async () => {
     assert.equal(orders.length, 1);
     assert.equal(orders[0].table, "4");
     assert.equal(orders[0].items[0].quantity, 2);
-    assert.equal(orders[0].total, 600);
+    assert.equal(orders[0].items[0].name, "Prato do dia");
+    assert.equal(orders[0].items[0].unitPrice, 0);
+    assert.equal(orders[0].total, 0);
 
     const updated = await fetch(`${baseUrl}/api/admin/orders/${created.id}/status`, {
         method: "PATCH",
@@ -83,6 +85,21 @@ test("mesa orders are stored and can be managed after login", async () => {
     assert.equal((await rejected.json()).status, "cancelled");
 });
 
+test("public menu returns stable products with prices awaiting confirmation", async () => {
+    const response = await fetch(`${baseUrl}/api/products`);
+    assert.equal(response.status, 200);
+    const { products } = await response.json();
+    assert.equal(products.length, 11);
+    assert.deepEqual(products[0], {
+        id: 1,
+        name: "Prato do dia",
+        category: "Prato do dia",
+        description: "Consulte a opção e os acompanhamentos disponíveis.",
+        price: 0,
+        image: "imagens/pratodoDIa.png"
+    });
+});
+
 test("table orders without a valid mesa are rejected", async () => {
     const response = await fetch(`${baseUrl}/api/orders`, {
         method: "POST",
@@ -90,6 +107,46 @@ test("table orders without a valid mesa are rejected", async () => {
         body: JSON.stringify({ table: "", items: [] })
     });
     assert.equal(response.status, 400);
+});
+
+test("new orders appear before more recent orders already in progress", async () => {
+    const newOrderResponse = await fetch(`${baseUrl}/api/orders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            table: "1",
+            items: [{ productId: 1, name: "Prato do dia", quantity: 1, unitPrice: 300, details: "" }]
+        })
+    });
+    const newOrder = await newOrderResponse.json();
+    await new Promise(resolve => setTimeout(resolve, 25));
+
+    const acceptedOrderResponse = await fetch(`${baseUrl}/api/orders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            table: "2",
+            items: [{ productId: 1, name: "Prato do dia", quantity: 1, unitPrice: 300, details: "" }]
+        })
+    });
+    const acceptedOrder = await acceptedOrderResponse.json();
+
+    const login = await fetch(`${baseUrl}/api/admin/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "test-password-123" })
+    });
+    const cookie = login.headers.get("set-cookie").split(";")[0];
+    const updated = await fetch(`${baseUrl}/api/admin/orders/${acceptedOrder.id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify({ status: "accepted" })
+    });
+    assert.equal(updated.status, 200);
+
+    const listed = await fetch(`${baseUrl}/api/admin/orders`, { headers: { Cookie: cookie } });
+    const { orders } = await listed.json();
+    assert.equal(orders[0].id, newOrder.id);
 });
 
 test("dish delivery orders are stored and identified separately", async () => {

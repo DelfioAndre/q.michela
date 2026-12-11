@@ -208,6 +208,17 @@ button:focus-visible {
     font-weight: 800;
 }
 
+.incoming-alert {
+    margin: 10px 0 0;
+    padding: 10px 12px;
+    border-left: 4px solid #c7a95c;
+    border-radius: 8px;
+    color: #183a43;
+    background: #f3ecd8;
+    font-size: 14px;
+    font-weight: 800;
+}
+
 .order-detail,
 .order-total,
 .order-notes {

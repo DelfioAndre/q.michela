@@ -16,6 +16,19 @@ const STATUS_LABELS = {
     completed: "Concluído",
     cancelled: "Cancelado"
 };
+const INITIAL_PRODUCTS = [
+    { id: 1, name: "Prato do dia", category: "Prato do dia", description: "Consulte a opção e os acompanhamentos disponíveis.", image: "imagens/pratodoDIa.png" },
+    { id: 2, name: "Frango Zambeziano", category: "Refeições", description: "Consulte a nossa equipa para detalhes e acompanhamentos.", image: "imagens/frangoZambeziano.png" },
+    { id: 3, name: "Frango Michela", category: "Refeições", description: "Consulte a nossa equipa para detalhes e acompanhamentos.", image: "imagens/frangoMichela.png" },
+    { id: 4, name: "Camarão Tigre", category: "Mariscos", description: "Consulte a nossa equipa para detalhes e acompanhamentos.", image: "imagens/camaraoTigre.png" },
+    { id: 5, name: "Camarão Panado", category: "Mariscos", description: "Consulte a nossa equipa para detalhes e acompanhamentos.", image: "imagens/camaraopanado.png" },
+    { id: 6, name: "Tábua de Marisco", category: "Petiscos", description: "Consulte a nossa equipa sobre a composição e as porções.", image: "imagens/tabuadeMarisco.png" },
+    { id: 7, name: "Tábua de Carne", category: "Petiscos", description: "Consulte a nossa equipa sobre a composição e as porções.", image: "imagens/tabuadeCarne.png" },
+    { id: 8, name: "Salgadinhos", category: "Salgados", description: "Consulte as opções disponíveis.", image: "imagens/salgadinhos.jpeg" },
+    { id: 9, name: "Pizza", category: "Refeições", description: "Consulte a nossa equipa sobre os sabores disponíveis.", image: "imagens/pizza.png" },
+    { id: 10, name: "Peixe à Mexicana", category: "Refeições", description: "Consulte a nossa equipa para detalhes e acompanhamentos.", image: "imagens/peixeMexicana.png" },
+    { id: 11, name: "Panquecas", category: "Sobremesas", description: "Consulte as opções disponíveis.", image: "imagens/panquecas.png" }
+];
 const STATIC_FILES = new Map([
     ["/", ["index.html", "text/html; charset=utf-8"]],
     ["/index.html", ["index.html", "text/html; charset=utf-8"]],
@@ -130,7 +143,24 @@ function createApp(options = {}) {
             unit_price REAL NOT NULL,
             details TEXT NOT NULL DEFAULT ''
         );
+        CREATE TABLE IF NOT EXISTS products (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            price INTEGER NOT NULL DEFAULT 0,
+            image TEXT NOT NULL DEFAULT '',
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+            updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+        );
     `);
+    const insertProduct = database.prepare(
+        "INSERT OR IGNORE INTO products (id, name, category, description, price, image) VALUES (?, ?, ?, ?, 0, ?)"
+    );
+    INITIAL_PRODUCTS.forEach(product => insertProduct.run(
+        product.id, product.name, product.category, product.description, product.image
+    ));
     const orderColumns = database.prepare("PRAGMA table_info(orders)").all();
     const existingOrderColumns = new Set(orderColumns.map(column => column.name));
     if (!existingOrderColumns.has("order_type")) {
@@ -233,6 +263,14 @@ function createApp(options = {}) {
                 return;
             }
 
+            if (request.method === "GET" && pathname === "/api/products") {
+                const products = database.prepare(
+                    "SELECT id, name, category, description, price, image FROM products WHERE active = 1 ORDER BY id"
+                ).all();
+                sendJson(response, 200, { products });
+                return;
+            }
+
             if (request.method === "POST" && pathname === "/api/admin/login") {
                 const body = requiredObject(await readJson(request, 4096), "Dados");
                 const submitted = typeof body.password === "string" ? body.password : "";
@@ -300,17 +338,22 @@ function createApp(options = {}) {
                 }
                 const items = body.items.map(item => {
                     item = requiredObject(item, "Produto");
-                    const { productId, quantity, unitPrice } = item;
+                    const { productId, quantity } = item;
                     if (!Number.isInteger(productId) || productId < 1 ||
-                        !Number.isInteger(quantity) || quantity < 1 || quantity > 99 ||
-                        !Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 10000000) {
+                        !Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
                         throw new HttpError(400, "Um produto do pedido contém dados inválidos.");
+                    }
+                    const product = database.prepare(
+                        "SELECT name, price FROM products WHERE id = ? AND active = 1"
+                    ).get(productId);
+                    if (!product) {
+                        throw new HttpError(400, "Um produto do pedido já não está disponível.");
                     }
                     return {
                         productId,
-                        name: requiredText(item.name, "Produto", 100),
+                        name: product.name,
                         quantity,
-                        unitPrice,
+                        unitPrice: product.price,
                         details: requiredText(item.details || "", "Detalhes", 300, true)
                     };
                 });
@@ -349,19 +392,19 @@ function createApp(options = {}) {
                 let orders;
                 if (filter && typeFilter) {
                     orders = database.prepare(
-                        "SELECT * FROM orders WHERE status = ? AND order_type = ? ORDER BY created_at DESC"
+                        "SELECT * FROM orders WHERE status = ? AND order_type = ? ORDER BY CASE WHEN status = 'new' THEN 0 ELSE 1 END, created_at DESC"
                     ).all(filter, typeFilter);
                 } else if (filter) {
                     orders = database.prepare(
-                        "SELECT * FROM orders WHERE status = ? ORDER BY created_at DESC"
+                        "SELECT * FROM orders WHERE status = ? ORDER BY CASE WHEN status = 'new' THEN 0 ELSE 1 END, created_at DESC"
                     ).all(filter);
                 } else if (typeFilter) {
                     orders = database.prepare(
-                        "SELECT * FROM orders WHERE order_type = ? ORDER BY created_at DESC"
+                        "SELECT * FROM orders WHERE order_type = ? ORDER BY CASE WHEN status = 'new' THEN 0 ELSE 1 END, created_at DESC"
                     ).all(typeFilter);
                 } else {
                     orders = database.prepare(
-                        "SELECT * FROM orders ORDER BY created_at DESC"
+                        "SELECT * FROM orders ORDER BY CASE WHEN status = 'new' THEN 0 ELSE 1 END, created_at DESC"
                     ).all();
                 }
                 const getItems = database.prepare(

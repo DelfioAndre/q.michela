@@ -6,8 +6,16 @@ const STATUS_OPTIONS = [
     ["completed", "Concluído"],
     ["cancelled", "Cancelado"]
 ];
+const NEXT_STATUS_ACTIONS = {
+    accepted: ["preparing", "Iniciar preparação"],
+    preparing: ["ready", "Marcar como pronto"],
+    ready: ["completed", "Concluir pedido"]
+};
 const $ = id => document.getElementById(id);
 let refreshTimer;
+let incomingAlertTimer;
+let knownOrderIds;
+let refreshingOrders = false;
 
 async function request(url, options = {}) {
     const response = await fetch(url, {
@@ -29,11 +37,37 @@ function setAuthenticated(authenticated) {
     $("ordersPanel").hidden = !authenticated;
     $("logout").hidden = !authenticated;
     if (authenticated) {
+        updateNotificationControl();
         refreshOrders();
         clearInterval(refreshTimer);
         refreshTimer = setInterval(refreshOrders, 5000);
     } else {
         clearInterval(refreshTimer);
+        knownOrderIds = undefined;
+        clearTimeout(incomingAlertTimer);
+        $("incomingAlert").hidden = true;
+    }
+}
+
+function updateNotificationControl() {
+    const button = $("enableNotifications");
+    if (!("Notification" in window)) {
+        button.hidden = true;
+        return;
+    }
+
+    button.hidden = false;
+    if (Notification.permission === "granted") {
+        button.textContent = "Notificações ativadas";
+        button.disabled = true;
+    } else if (Notification.permission === "denied") {
+        button.textContent = "Notificações bloqueadas";
+        button.disabled = true;
+        button.title = "Permita notificações nas definições do navegador.";
+    } else {
+        button.textContent = "Ativar notificações";
+        button.disabled = false;
+        button.removeAttribute("title");
     }
 }
 
@@ -77,7 +111,10 @@ function renderOrder(order) {
     });
     if (order.orderType !== "delivery-buffet") {
         card.append(list);
-        const total = Number(order.total).toLocaleString("pt-MZ") + " MT";
+        const hasUnpricedItems = order.items.some(item => !item.unitPrice);
+        const total = hasUnpricedItems
+            ? "A confirmar"
+            : Number(order.total).toLocaleString("pt-MZ") + " MT";
         card.append(makeElement("p", "order-total", `Total estimado: ${total}`));
     } else {
         card.append(makeElement("p", "order-notes", "Solicitação sem produtos predefinidos."));
@@ -145,6 +182,27 @@ function renderOrder(order) {
         });
         controls.append(accept, reject);
     }
+    const nextAction = NEXT_STATUS_ACTIONS[order.status];
+    if (nextAction) {
+        const [nextStatus, actionLabel] = nextAction;
+        const advance = makeElement("button", "button primary", actionLabel);
+        advance.type = "button";
+        advance.addEventListener("click", async () => {
+            advance.disabled = true;
+            try {
+                await request(`/api/admin/orders/${order.id}/status`, {
+                    method: "PATCH",
+                    body: JSON.stringify({ status: nextStatus, estimatedMinutes: timeInput.value })
+                });
+                showMessage(`Pedido #${order.id} actualizado: ${actionLabel.toLocaleLowerCase("pt")}.`);
+                await refreshOrders();
+            } catch (error) {
+                showMessage(error.message, true);
+                advance.disabled = false;
+            }
+        });
+        controls.append(advance);
+    }
     const save = makeElement("button", "button primary", "Guardar");
     save.type = "button";
     save.addEventListener("click", async () => {
@@ -166,7 +224,44 @@ function renderOrder(order) {
     return card;
 }
 
+function showIncomingOrders(orders) {
+    if (!orders.length) return;
+
+    const labels = orders.map(order => {
+        if (order.orderType === "delivery-dishes") return `#${order.id} — Entrega de pratos`;
+        if (order.orderType === "delivery-buffet") return `#${order.id} — Orçamento de buffet`;
+        return `#${order.id} — Mesa ${order.table}`;
+    });
+    const alert = $("incomingAlert");
+    alert.textContent = orders.length === 1
+        ? `Novo pedido recebido: ${labels[0]}`
+        : `${orders.length} novos pedidos recebidos: ${labels.join("; ")}`;
+    alert.hidden = false;
+    clearTimeout(incomingAlertTimer);
+    incomingAlertTimer = setTimeout(() => {
+        alert.hidden = true;
+    }, 12000);
+
+    if (document.hidden && "Notification" in window && Notification.permission === "granted") {
+        orders.forEach(order => {
+            const notification = new Notification(`Novo pedido #${order.id}`, {
+                body: order.orderType === "table"
+                    ? `Mesa ${order.table}`
+                    : order.orderType === "delivery-buffet"
+                        ? "Novo pedido de orçamento de buffet"
+                        : "Nova entrega de pratos"
+            });
+            notification.onclick = () => {
+                window.focus();
+                notification.close();
+            };
+        });
+    }
+}
+
 async function refreshOrders() {
+    if (refreshingOrders) return;
+    refreshingOrders = true;
     try {
         const statusFilter = $("statusFilter").value;
         const typeFilter = $("typeFilter").value;
@@ -178,6 +273,13 @@ async function refreshOrders() {
             request(`/api/admin/orders${query}`),
             request("/api/admin/orders")
         ]);
+        if (knownOrderIds === undefined) {
+            knownOrderIds = new Set(allResult.orders.map(order => order.id));
+        } else {
+            const incomingOrders = allResult.orders.filter(order => !knownOrderIds.has(order.id));
+            allResult.orders.forEach(order => knownOrderIds.add(order.id));
+            showIncomingOrders(incomingOrders);
+        }
         const container = $("orders");
         container.replaceChildren();
         if (!orders.length) {
@@ -196,6 +298,8 @@ async function refreshOrders() {
     } catch (error) {
         showMessage(error.message, true);
         if (error.message.includes("Inicie sessão")) setAuthenticated(false);
+    } finally {
+        refreshingOrders = false;
     }
 }
 
@@ -225,6 +329,22 @@ $("logout").addEventListener("click", async () => {
         setAuthenticated(false);
     } catch (error) {
         showMessage(error.message, true);
+    }
+});
+
+$("enableNotifications").addEventListener("click", async () => {
+    try {
+        await Notification.requestPermission();
+        updateNotificationControl();
+        if (Notification.permission === "granted") {
+            showMessage("Notificações ativadas. Serão mostradas quando o painel estiver em segundo plano.");
+        } else if (Notification.permission === "denied") {
+            showMessage("Notificações bloqueadas. Pode permiti-las nas definições do navegador.", true);
+        } else {
+            showMessage("A autorização para notificações não foi concedida.");
+        }
+    } catch (error) {
+        showMessage(`Não foi possível ativar as notificações: ${error.message}`, true);
     }
 });
 
