@@ -11,6 +11,10 @@ const NEXT_STATUS_ACTIONS = {
     preparing: ["ready", "Marcar como pronto"],
     ready: ["completed", "Concluir pedido"]
 };
+const PRODUCT_CATEGORIES = [
+    "Prato do dia", "Petiscos", "Entradas", "Mariscos", "Refeições",
+    "Salgados", "Bebidas", "Coquetéis", "Sobremesas"
+];
 const $ = id => document.getElementById(id);
 let refreshTimer;
 let incomingAlertTimer;
@@ -34,11 +38,13 @@ function showMessage(text, isError = false) {
 
 function setAuthenticated(authenticated) {
     $("loginPanel").hidden = authenticated;
-    $("ordersPanel").hidden = !authenticated;
+    $("managerNav").hidden = !authenticated;
+    $("ordersPanel").hidden = true;
+    $("menuPanel").hidden = true;
     $("logout").hidden = !authenticated;
     if (authenticated) {
         updateNotificationControl();
-        refreshOrders();
+        showManagerPanel("orders");
         clearInterval(refreshTimer);
         refreshTimer = setInterval(refreshOrders, 5000);
     } else {
@@ -47,6 +53,16 @@ function setAuthenticated(authenticated) {
         clearTimeout(incomingAlertTimer);
         $("incomingAlert").hidden = true;
     }
+}
+
+function showManagerPanel(panel) {
+    const showOrders = panel === "orders";
+    $("ordersPanel").hidden = !showOrders;
+    $("menuPanel").hidden = showOrders;
+    $("ordersTab").setAttribute("aria-selected", String(showOrders));
+    $("menuTab").setAttribute("aria-selected", String(!showOrders));
+    if (showOrders) refreshOrders();
+    else refreshProducts();
 }
 
 function updateNotificationControl() {
@@ -224,6 +240,95 @@ function renderOrder(order) {
     return card;
 }
 
+function makeProductField(labelText, control, className = "") {
+    const label = makeElement("label", className, labelText);
+    label.append(control);
+    return label;
+}
+
+function renderProduct(product, categories) {
+    const card = makeElement("form", "product-card");
+    const title = makeElement("h3", "", product.name);
+    const fields = makeElement("div", "product-fields");
+    const nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.maxLength = 100;
+    nameInput.required = true;
+    nameInput.value = product.name;
+    fields.append(makeProductField("Nome", nameInput));
+
+    const categorySelect = document.createElement("select");
+    categories.forEach(category => {
+        const option = document.createElement("option");
+        option.value = category;
+        option.textContent = category;
+        option.selected = product.category === category;
+        categorySelect.append(option);
+    });
+    fields.append(makeProductField("Categoria", categorySelect));
+
+    const priceInput = document.createElement("input");
+    priceInput.type = "number";
+    priceInput.min = "0";
+    priceInput.max = "10000000";
+    priceInput.step = "1";
+    priceInput.required = true;
+    priceInput.value = product.price;
+    fields.append(makeProductField("Preço (MT)", priceInput));
+
+    const descriptionInput = document.createElement("textarea");
+    descriptionInput.maxLength = 500;
+    descriptionInput.value = product.description;
+    fields.append(makeProductField("Descrição", descriptionInput, "product-field description"));
+
+    const availability = makeElement("label", "product-availability");
+    const activeInput = document.createElement("input");
+    activeInput.type = "checkbox";
+    activeInput.checked = product.active;
+    availability.append(activeInput, document.createTextNode("Disponível no menu"));
+
+    const save = makeElement("button", "button primary", "Guardar alterações");
+    save.type = "submit";
+    card.append(title, fields, availability, save);
+    card.addEventListener("submit", async event => {
+        event.preventDefault();
+        save.disabled = true;
+        try {
+            await request(`/api/admin/products/${product.id}`, {
+                method: "PATCH",
+                body: JSON.stringify({
+                    name: nameInput.value,
+                    category: categorySelect.value,
+                    description: descriptionInput.value,
+                    price: Number(priceInput.value),
+                    active: activeInput.checked
+                })
+            });
+            showMessage(`Produto "${nameInput.value}" actualizado.`);
+            await refreshProducts();
+        } catch (error) {
+            showMessage(error.message, true);
+            save.disabled = false;
+        }
+    });
+    return card;
+}
+
+async function refreshProducts() {
+    try {
+        const { products, categories } = await request("/api/admin/products");
+        const container = $("menuProducts");
+        container.replaceChildren();
+        products.forEach(product => container.append(renderProduct(product, categories)));
+        if (!products.length) {
+            container.append(makeElement("p", "empty", "Ainda não há produtos no menu."));
+        }
+    } catch (error) {
+        showMessage(error.message, true);
+        if (error.message.includes("Inicie sessão")) setAuthenticated(false);
+    }
+}
+
 function showIncomingOrders(orders) {
     if (!orders.length) return;
 
@@ -348,6 +453,8 @@ $("enableNotifications").addEventListener("click", async () => {
     }
 });
 
+$("ordersTab").addEventListener("click", () => showManagerPanel("orders"));
+$("menuTab").addEventListener("click", () => showManagerPanel("menu"));
 $("statusFilter").addEventListener("change", refreshOrders);
 $("typeFilter").addEventListener("change", refreshOrders);
 request("/api/admin/orders")

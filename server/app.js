@@ -8,6 +8,10 @@ const ROOT = path.resolve(__dirname, "..");
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const ORDER_STATUSES = new Set(["new", "accepted", "preparing", "ready", "completed", "cancelled"]);
 const ORDER_TYPES = new Set(["table", "delivery-dishes", "delivery-buffet"]);
+const PRODUCT_CATEGORIES = new Set([
+    "Prato do dia", "Petiscos", "Entradas", "Mariscos", "Refeições",
+    "Salgados", "Bebidas", "Coquetéis", "Sobremesas"
+]);
 const STATUS_LABELS = {
     new: "Novo",
     accepted: "Aceite",
@@ -271,6 +275,18 @@ function createApp(options = {}) {
                 return;
             }
 
+            if (request.method === "GET" && pathname === "/api/admin/products") {
+                if (!requireManager(request, response)) return;
+                const products = database.prepare(
+                    "SELECT id, name, category, description, price, image, active FROM products ORDER BY id"
+                ).all().map(product => ({ ...product, active: Boolean(product.active) }));
+                sendJson(response, 200, {
+                    products,
+                    categories: [...PRODUCT_CATEGORIES]
+                });
+                return;
+            }
+
             if (request.method === "POST" && pathname === "/api/admin/login") {
                 const body = requiredObject(await readJson(request, 4096), "Dados");
                 const submitted = typeof body.password === "string" ? body.password : "";
@@ -293,6 +309,42 @@ function createApp(options = {}) {
                 sessions.delete(token);
                 sendJson(response, 200, { authenticated: false }, {
                     "Set-Cookie": "qm_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"
+                });
+                return;
+            }
+
+            const productRoute = request.method === "PATCH" &&
+                pathname.match(/^\/api\/admin\/products\/(\d+)$/);
+            if (productRoute) {
+                if (!requireManager(request, response)) return;
+                const productId = Number(productRoute[1]);
+                const body = requiredObject(await readJson(request, 8192), "Produto");
+                const name = requiredText(body.name, "Nome do produto", 100);
+                const category = requiredText(body.category, "Categoria", 50);
+                const description = requiredText(body.description, "Descrição", 500, true);
+                const price = Number(body.price);
+                if (!PRODUCT_CATEGORIES.has(category)) {
+                    throw new HttpError(400, "Categoria inválida.");
+                }
+                if (!Number.isSafeInteger(price) || price < 0 || price > 10000000) {
+                    throw new HttpError(400, "Preço inválido.");
+                }
+                if (typeof body.active !== "boolean") {
+                    throw new HttpError(400, "Disponibilidade inválida.");
+                }
+                const result = database.prepare(
+                    "UPDATE products SET name = ?, category = ?, description = ?, price = ?, active = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
+                ).run(name, category, description, price, body.active ? 1 : 0, productId);
+                if (result.changes === 0) {
+                    throw new HttpError(404, "Produto não encontrado.");
+                }
+                sendJson(response, 200, {
+                    id: productId,
+                    name,
+                    category,
+                    description,
+                    price,
+                    active: body.active
                 });
                 return;
             }

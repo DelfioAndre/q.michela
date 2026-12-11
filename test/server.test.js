@@ -251,3 +251,76 @@ test("manager page is served by the order system", async () => {
     assert.equal(response.status, 200);
     assert.match(await response.text(), /Sistema do Gerente/);
 });
+
+test("manager can edit current products and control their availability", async () => {
+    const denied = await fetch(`${baseUrl}/api/admin/products`);
+    assert.equal(denied.status, 401);
+
+    const login = await fetch(`${baseUrl}/api/admin/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "test-password-123" })
+    });
+    const cookie = login.headers.get("set-cookie").split(";")[0];
+    const changes = {
+        name: "Panquecas especiais",
+        category: "Sobremesas",
+        description: "Panquecas feitas na hora.",
+        price: 450,
+        active: true
+    };
+    const updated = await fetch(`${baseUrl}/api/admin/products/11`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify(changes)
+    });
+    assert.equal(updated.status, 200);
+    assert.equal((await updated.json()).price, 450);
+
+    const menuResponse = await fetch(`${baseUrl}/api/products`);
+    const { products } = await menuResponse.json();
+    assert.deepEqual(products.find(product => product.id === 11), {
+        id: 11,
+        name: changes.name,
+        category: changes.category,
+        description: changes.description,
+        price: changes.price,
+        image: "imagens/panquecas.png"
+    });
+
+    const orderResponse = await fetch(`${baseUrl}/api/orders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            table: "11",
+            items: [{ productId: 11, name: "Preço falso", quantity: 1, unitPrice: 1, details: "" }]
+        })
+    });
+    assert.equal(orderResponse.status, 201);
+    const { id: orderId } = await orderResponse.json();
+    const ordersResponse = await fetch(`${baseUrl}/api/admin/orders`, { headers: { Cookie: cookie } });
+    const orders = (await ordersResponse.json()).orders;
+    const orderItem = orders.find(order => order.id === orderId).items[0];
+    assert.equal(orderItem.name, changes.name);
+    assert.equal(orderItem.unitPrice, changes.price);
+
+    const deactivated = await fetch(`${baseUrl}/api/admin/products/11`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify({ ...changes, active: false })
+    });
+    assert.equal(deactivated.status, 200);
+    const refreshedMenu = await fetch(`${baseUrl}/api/products`);
+    const refreshedProducts = (await refreshedMenu.json()).products;
+    assert.equal(refreshedProducts.some(product => product.id === 11), false);
+
+    const unavailableOrder = await fetch(`${baseUrl}/api/orders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            table: "12",
+            items: [{ productId: 11, name: changes.name, quantity: 1, unitPrice: changes.price, details: "" }]
+        })
+    });
+    assert.equal(unavailableOrder.status, 400);
+});

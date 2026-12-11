@@ -23,6 +23,7 @@ body {
 
 .topbar,
 .orders-heading,
+.menu-heading,
 .order-top,
 .order-controls {
     display: flex;
@@ -140,6 +141,98 @@ button:focus-visible {
 .orders-heading {
     align-items: flex-end;
     margin-top: 28px;
+}
+
+.manager-nav {
+    display: flex;
+    gap: 8px;
+    margin-top: 18px;
+}
+
+.tab-button[aria-selected="true"] {
+    color: #fffaf0;
+    background: #244e57;
+}
+
+.menu-heading {
+    align-items: flex-end;
+    margin-top: 28px;
+}
+
+.menu-heading p {
+    margin-bottom: 0;
+    color: #68777a;
+}
+
+.menu-products {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 14px;
+}
+
+.product-card {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 18px;
+    border: 1px solid #e3e4da;
+    border-radius: 16px;
+    background: #fffdf8;
+    box-shadow: 0 12px 30px #183a430d;
+}
+
+.product-card h3 {
+    margin: 0;
+    font-size: 18px;
+}
+
+.product-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.product-field {
+    display: grid;
+    gap: 6px;
+    color: #536268;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.product-field.description {
+    grid-column: 1 / -1;
+}
+
+.product-field textarea {
+    min-height: 82px;
+    padding: 9px 11px;
+    border: 1px solid #d5dad3;
+    border-radius: 9px;
+    color: #26383b;
+    background: #fff;
+    font: inherit;
+    resize: vertical;
+}
+
+.product-availability {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #536268;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.product-availability input {
+    width: 18px;
+    min-height: 18px;
+    margin: 0;
+}
+
+.product-card .button {
+    justify-self: start;
 }
 
 .orders-heading p {
@@ -285,5 +378,13 @@ button:focus-visible {
     .orders-heading {
         align-items: flex-start;
         flex-direction: column;
+    }
+
+    .menu-products {
+        grid-template-columns: 1fr;
+    }
+
+    .product-fields {
+        grid-template-columns: 1fr;
     }
 }
