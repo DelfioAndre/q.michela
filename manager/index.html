@@ -22,6 +22,7 @@
         <nav id="managerNav" class="manager-nav" aria-label="Secções do sistema" hidden>
             <button id="ordersTab" class="button secondary tab-button" type="button" aria-selected="true">Pedidos</button>
             <button id="menuTab" class="button secondary tab-button" type="button" aria-selected="false">Gestão do menu</button>
+            <button id="reportTab" class="button secondary tab-button" type="button" aria-selected="false">Relatório</button>
         </nav>
 
         <section id="loginPanel" class="panel login-panel">
@@ -73,7 +74,38 @@
                     <p>Altere os produtos atuais. Use preço 0 para mostrar “Consultar o preço”.</p>
                 </div>
             </div>
+            <form id="newProductForm" class="new-product-form">
+                <h3>Adicionar produto</h3>
+                <div class="product-fields">
+                    <label class="product-field">Nome<input id="newProductName" maxlength="100" required></label>
+                    <label class="product-field">Categoria<select id="newProductCategory"></select></label>
+                    <label class="product-field">Preço (MT)<input id="newProductPrice" type="number" min="0" max="10000000" step="1" value="0" required></label>
+                    <label class="product-field">Imagem (opcional)<input id="newProductImage" maxlength="300" placeholder="imagens/exemplo.jpg"></label>
+                    <label class="product-field">Fotografia JPG, PNG ou WEBP<input id="newProductPhoto" type="file" accept="image/jpeg,image/png,image/webp"></label>
+                    <label class="product-field description">Descrição<textarea id="newProductDescription" maxlength="500"></textarea></label>
+                    <label class="product-field">Stock limitado (vazio = ilimitado)<input id="newProductStock" type="number" min="0" max="99999" step="1" placeholder="Ilimitado"></label>
+                </div>
+                <label class="product-availability"><input id="newProductActive" type="checkbox" checked>Disponível no menu</label>
+                <button class="button primary" type="submit">Adicionar produto</button>
+            </form>
             <div id="menuProducts" class="menu-products" aria-live="polite"></div>
+        </section>
+
+        <section id="reportPanel" hidden aria-labelledby="reportHeading">
+            <div class="menu-heading">
+                <div>
+                    <h2 id="reportHeading">Resumo de vendas</h2>
+                    <p>Pedidos totais e vendas de pedidos concluídos.</p>
+                </div>
+            </div>
+            <div class="report-filters">
+                <label class="filter-label">De<input id="reportFrom" type="date"></label>
+                <label class="filter-label">Até<input id="reportTo" type="date"></label>
+                <button id="refreshReport" class="button primary" type="button">Actualizar</button>
+                <button id="downloadReport" class="button secondary" type="button">Exportar CSV</button>
+            </div>
+            <div id="reportSummary" class="report-summary"></div>
+            <div id="reportTable" class="report-table"></div>
         </section>
 
         <p id="message" class="message" role="status"></p>

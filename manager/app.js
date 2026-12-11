@@ -41,6 +41,7 @@ function setAuthenticated(authenticated) {
     $("managerNav").hidden = !authenticated;
     $("ordersPanel").hidden = true;
     $("menuPanel").hidden = true;
+    $("reportPanel").hidden = true;
     $("logout").hidden = !authenticated;
     if (authenticated) {
         updateNotificationControl();
@@ -57,12 +58,17 @@ function setAuthenticated(authenticated) {
 
 function showManagerPanel(panel) {
     const showOrders = panel === "orders";
+    const showMenu = panel === "menu";
+    const showReport = panel === "report";
     $("ordersPanel").hidden = !showOrders;
-    $("menuPanel").hidden = showOrders;
+    $("menuPanel").hidden = !showMenu;
+    $("reportPanel").hidden = !showReport;
     $("ordersTab").setAttribute("aria-selected", String(showOrders));
-    $("menuTab").setAttribute("aria-selected", String(!showOrders));
+    $("menuTab").setAttribute("aria-selected", String(showMenu));
+    $("reportTab").setAttribute("aria-selected", String(showReport));
     if (showOrders) refreshOrders();
-    else refreshProducts();
+    else if (showMenu) refreshProducts();
+    else refreshReport();
 }
 
 function updateNotificationControl() {
@@ -246,6 +252,20 @@ function makeProductField(labelText, control, className = "") {
     return label;
 }
 
+function readImageAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+        if (!file) return resolve("");
+        if (file.size > 2 * 1024 * 1024) return reject(new Error("A fotografia deve ter no máximo 2 MB."));
+        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+            return reject(new Error("Seleccione uma fotografia JPG, PNG ou WEBP."));
+        }
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("Não foi possível ler a fotografia."));
+        reader.readAsDataURL(file);
+    });
+}
+
 function renderProduct(product, categories) {
     const card = makeElement("form", "product-card");
     const title = makeElement("h3", "", product.name);
@@ -281,15 +301,73 @@ function renderProduct(product, categories) {
     descriptionInput.value = product.description;
     fields.append(makeProductField("Descrição", descriptionInput, "product-field description"));
 
+    const imageInput = document.createElement("input");
+    imageInput.type = "text";
+    imageInput.maxLength = 300;
+    imageInput.value = product.image;
+    imageInput.placeholder = "imagens/exemplo.jpg";
+    fields.append(makeProductField("Imagem", imageInput));
+
+    const photoInput = document.createElement("input");
+    photoInput.type = "file";
+    photoInput.accept = "image/jpeg,image/png,image/webp";
+    fields.append(makeProductField("Fotografia JPG, PNG ou WEBP", photoInput));
+
+    const uploadPhoto = makeElement("button", "button secondary", "Enviar fotografia");
+    uploadPhoto.type = "button";
+    uploadPhoto.addEventListener("click", async () => {
+        uploadPhoto.disabled = true;
+        try {
+            const dataUrl = await readImageAsDataUrl(photoInput.files[0]);
+            if (!dataUrl) return showMessage("Seleccione uma fotografia primeiro.", true);
+            const result = await request(`/api/admin/products/${product.id}/image`, {
+                method: "POST",
+                body: JSON.stringify({ dataUrl })
+            });
+            imageInput.value = result.image;
+            showMessage("Fotografia enviada e associada ao produto.");
+            await refreshProducts();
+        } catch (error) {
+            showMessage(error.message, true);
+        } finally {
+            uploadPhoto.disabled = false;
+        }
+    });
+
     const availability = makeElement("label", "product-availability");
     const activeInput = document.createElement("input");
     activeInput.type = "checkbox";
     activeInput.checked = product.active;
     availability.append(activeInput, document.createTextNode("Disponível no menu"));
 
+    const stockInput = document.createElement("input");
+    stockInput.type = "number";
+    stockInput.min = "0";
+    stockInput.max = "99999";
+    stockInput.step = "1";
+    stockInput.value = product.stockQuantity ?? "";
+    stockInput.placeholder = "Ilimitado";
+    fields.append(makeProductField("Stock limitado (vazio = ilimitado)", stockInput));
+
     const save = makeElement("button", "button primary", "Guardar alterações");
     save.type = "submit";
-    card.append(title, fields, availability, save);
+    const remove = makeElement("button", "button reject", "Remover produto");
+    remove.type = "button";
+    remove.addEventListener("click", async () => {
+        if (!window.confirm(`Remover "${product.name}" do menu?`)) return;
+        remove.disabled = true;
+        try {
+            await request(`/api/admin/products/${product.id}`, { method: "DELETE" });
+            showMessage(`Produto "${product.name}" removido.`);
+            await refreshProducts();
+        } catch (error) {
+            showMessage(error.message, true);
+            remove.disabled = false;
+        }
+    });
+    const actions = makeElement("div", "order-controls");
+    actions.append(save, uploadPhoto, remove);
+    card.append(title, fields, availability, actions);
     card.addEventListener("submit", async event => {
         event.preventDefault();
         save.disabled = true;
@@ -301,7 +379,9 @@ function renderProduct(product, categories) {
                     category: categorySelect.value,
                     description: descriptionInput.value,
                     price: Number(priceInput.value),
-                    active: activeInput.checked
+                    image: imageInput.value,
+                    active: activeInput.checked,
+                    stockQuantity: stockInput.value === "" ? null : Number(stockInput.value)
                 })
             });
             showMessage(`Produto "${nameInput.value}" actualizado.`);
@@ -317,6 +397,14 @@ function renderProduct(product, categories) {
 async function refreshProducts() {
     try {
         const { products, categories } = await request("/api/admin/products");
+        const categorySelect = $("newProductCategory");
+        categorySelect.replaceChildren();
+        categories.forEach(category => {
+            const option = document.createElement("option");
+            option.value = category;
+            option.textContent = category;
+            categorySelect.append(option);
+        });
         const container = $("menuProducts");
         container.replaceChildren();
         products.forEach(product => container.append(renderProduct(product, categories)));
@@ -327,6 +415,84 @@ async function refreshProducts() {
         showMessage(error.message, true);
         if (error.message.includes("Inicie sessão")) setAuthenticated(false);
     }
+}
+
+$("newProductForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = event.currentTarget.querySelector("button[type='submit']");
+    button.disabled = true;
+    try {
+        const created = await request("/api/admin/products", {
+            method: "POST",
+            body: JSON.stringify({
+                name: $("newProductName").value,
+                category: $("newProductCategory").value,
+                description: $("newProductDescription").value,
+                price: Number($("newProductPrice").value),
+                image: $("newProductImage").value,
+                active: $("newProductActive").checked,
+                stockQuantity: $("newProductStock").value === "" ? null : Number($("newProductStock").value)
+            })
+        });
+        const photo = $("newProductPhoto").files[0];
+        if (photo) {
+            const dataUrl = await readImageAsDataUrl(photo);
+            await request(`/api/admin/products/${created.id}/image`, {
+                method: "POST",
+                body: JSON.stringify({ dataUrl })
+            });
+        }
+        $("newProductForm").reset();
+        $("newProductActive").checked = true;
+        showMessage("Produto adicionado ao menu.");
+        await refreshProducts();
+    } catch (error) {
+        showMessage(error.message, true);
+    } finally {
+        button.disabled = false;
+    }
+});
+
+async function refreshReport() {
+    try {
+        const params = new URLSearchParams();
+        if ($("reportFrom").value) params.set("from", $("reportFrom").value);
+        if ($("reportTo").value) params.set("to", $("reportTo").value);
+        const query = params.size ? `?${params.toString()}` : "";
+        const report = await request(`/api/admin/report${query}`);
+        $("reportSummary").replaceChildren(
+            makeReportCard("Pedidos", report.orderCount),
+            makeReportCard("Concluídos", report.completedCount),
+            makeReportCard("Vendas", `${Number(report.sales).toLocaleString("pt-MZ")} MT`)
+        );
+        const table = document.createElement("table");
+        const header = table.createTHead().insertRow();
+        ["Data", "Pedidos", "Concluídos", "Vendas (MT)"].forEach(text => {
+            const cell = document.createElement("th");
+            cell.textContent = text;
+            header.append(cell);
+        });
+        const body = table.createTBody();
+        report.daily.forEach(row => {
+            const tr = body.insertRow();
+            [row.date, row.totalOrders, row.completedOrders,
+                Number(row.sales).toLocaleString("pt-MZ")].forEach(value => {
+                    tr.insertCell().textContent = value;
+                });
+        });
+        $("reportTable").replaceChildren(report.daily.length
+            ? table
+            : makeElement("p", "empty", "Não há pedidos neste intervalo."));
+    } catch (error) {
+        showMessage(error.message, true);
+        if (error.message.includes("Inicie sessão")) setAuthenticated(false);
+    }
+}
+
+function makeReportCard(label, value) {
+    const card = makeElement("div", "report-card");
+    card.append(makeElement("span", "", label), makeElement("strong", "", String(value)));
+    return card;
 }
 
 function showIncomingOrders(orders) {
@@ -455,8 +621,28 @@ $("enableNotifications").addEventListener("click", async () => {
 
 $("ordersTab").addEventListener("click", () => showManagerPanel("orders"));
 $("menuTab").addEventListener("click", () => showManagerPanel("menu"));
+$("reportTab").addEventListener("click", () => showManagerPanel("report"));
 $("statusFilter").addEventListener("change", refreshOrders);
 $("typeFilter").addEventListener("change", refreshOrders);
+$("refreshReport").addEventListener("click", refreshReport);
+$("downloadReport").addEventListener("click", async () => {
+    try {
+        const params = new URLSearchParams({ format: "csv" });
+        if ($("reportFrom").value) params.set("from", $("reportFrom").value);
+        if ($("reportTo").value) params.set("to", $("reportTo").value);
+        const response = await fetch(`/api/admin/report?${params.toString()}`);
+        if (!response.ok) throw new Error("Não foi possível exportar o relatório.");
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "qmichela-relatorio.csv";
+        link.click();
+        URL.revokeObjectURL(url);
+    } catch (error) {
+        showMessage(error.message, true);
+    }
+});
 request("/api/admin/orders")
     .then(() => setAuthenticated(true))
     .catch(() => setAuthenticated(false));

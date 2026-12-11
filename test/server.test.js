@@ -324,3 +324,144 @@ test("manager can edit current products and control their availability", async (
     });
     assert.equal(unavailableOrder.status, 400);
 });
+
+test("manager can create and remove products", async () => {
+    const login = await fetch(`${baseUrl}/api/admin/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "test-password-123" })
+    });
+    const cookie = login.headers.get("set-cookie").split(";")[0];
+
+    const created = await fetch(`${baseUrl}/api/admin/products`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify({
+            name: "Sopa Michela",
+            category: "Entradas",
+            description: "Sopa preparada na hora.",
+            price: 250,
+            image: "imagens/sopa-michela.jpg",
+            active: true
+        })
+    });
+    assert.equal(created.status, 201);
+    const product = await created.json();
+
+    const menuResponse = await fetch(`${baseUrl}/api/products`);
+    const menu = await menuResponse.json();
+    assert.ok(menu.products.some(item => item.id === product.id && item.name === "Sopa Michela"));
+
+    const uploaded = await fetch(`${baseUrl}/api/admin/products/${product.id}/image`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify({
+            dataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        })
+    });
+    assert.equal(uploaded.status, 200);
+    const uploadResult = await uploaded.json();
+    assert.match(uploadResult.image, /^imagens\/produto-\d+-[a-f0-9]+\.png$/);
+    const imageResponse = await fetch(`${baseUrl}/${uploadResult.image}`);
+    assert.equal(imageResponse.status, 200);
+    assert.equal(imageResponse.headers.get("content-type"), "image/png");
+
+    const removed = await fetch(`${baseUrl}/api/admin/products/${product.id}`, {
+        method: "DELETE",
+        headers: { Cookie: cookie }
+    });
+    assert.equal(removed.status, 200);
+
+    const refreshedMenu = await fetch(`${baseUrl}/api/products`);
+    const refreshed = await refreshedMenu.json();
+    assert.equal(refreshed.products.some(item => item.id === product.id), false);
+});
+
+test("manager can read daily report and export CSV", async () => {
+    const login = await fetch(`${baseUrl}/api/admin/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "test-password-123" })
+    });
+    const cookie = login.headers.get("set-cookie").split(";")[0];
+    const orderResponse = await fetch(`${baseUrl}/api/orders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            table: "20",
+            items: [{ productId: 1, name: "Manipulado", quantity: 2, unitPrice: 999, details: "" }]
+        })
+    });
+    assert.equal(orderResponse.status, 201);
+    const order = await orderResponse.json();
+    await fetch(`${baseUrl}/api/admin/orders/${order.id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify({ status: "completed" })
+    });
+
+    const reportResponse = await fetch(`${baseUrl}/api/admin/report`, {
+        headers: { Cookie: cookie }
+    });
+    assert.equal(reportResponse.status, 200);
+    const report = await reportResponse.json();
+    assert.ok(report.orderCount >= 1);
+    assert.ok(report.completedCount >= 1);
+    assert.equal(report.sales, 0);
+    assert.ok(report.daily.length >= 1);
+
+    const csvResponse = await fetch(`${baseUrl}/api/admin/report?format=csv`, {
+        headers: { Cookie: cookie }
+    });
+    assert.equal(csvResponse.status, 200);
+    assert.match(csvResponse.headers.get("content-type"), /^text\/csv/);
+    assert.match(await csvResponse.text(), /Data.*Pedidos.*Concluidos.*Vendas/);
+});
+
+test("limited stock is enforced and removed when exhausted", async () => {
+    const login = await fetch(`${baseUrl}/api/admin/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "test-password-123" })
+    });
+    const cookie = login.headers.get("set-cookie").split(";")[0];
+    const current = await fetch(`${baseUrl}/api/products`).then(response => response.json());
+    const product = current.products.find(item => item.id === 1);
+    const updated = await fetch(`${baseUrl}/api/admin/products/1`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify({
+            name: product.name,
+            category: product.category,
+            description: product.description,
+            price: product.price,
+            image: product.image,
+            active: true,
+            stockQuantity: 2
+        })
+    });
+    assert.equal(updated.status, 200);
+
+    const accepted = await fetch(`${baseUrl}/api/orders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            table: "21",
+            items: [{ productId: 1, name: "Falso", quantity: 2, unitPrice: 999, details: "" }]
+        })
+    });
+    assert.equal(accepted.status, 201);
+
+    const exhausted = await fetch(`${baseUrl}/api/products`).then(response => response.json());
+    assert.equal(exhausted.products.some(item => item.id === 1), false);
+
+    const rejected = await fetch(`${baseUrl}/api/orders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            table: "22",
+            items: [{ productId: 1, name: "Falso", quantity: 1, unitPrice: 999, details: "" }]
+        })
+    });
+    assert.equal(rejected.status, 400);
+});

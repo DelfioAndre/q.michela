@@ -185,6 +185,11 @@ function createApp(options = {}) {
     if (!existingOrderColumns.has("estimated_minutes")) {
         database.exec("ALTER TABLE orders ADD COLUMN estimated_minutes INTEGER");
     }
+    const productColumns = database.prepare("PRAGMA table_info(products)").all();
+    const existingProductColumns = new Set(productColumns.map(column => column.name));
+    if (!existingProductColumns.has("stock_quantity")) {
+        database.exec("ALTER TABLE products ADD COLUMN stock_quantity INTEGER");
+    }
 
     const allowedOrigins = new Set(options.allowedOrigins || (process.env.FRONTEND_ORIGIN || "")
         .split(",").map(origin => origin.trim()).filter(Boolean));
@@ -227,7 +232,8 @@ function createApp(options = {}) {
             const contentType = {
                 ".png": "image/png",
                 ".jpg": "image/jpeg",
-                ".jpeg": "image/jpeg"
+                    ".jpeg": "image/jpeg",
+                    ".webp": "image/webp"
             }[extension];
             if (contentType) entry = [pathname.slice(1), contentType];
         }
@@ -278,7 +284,7 @@ function createApp(options = {}) {
             if (request.method === "GET" && pathname === "/api/admin/products") {
                 if (!requireManager(request, response)) return;
                 const products = database.prepare(
-                    "SELECT id, name, category, description, price, image, active FROM products ORDER BY id"
+                    "SELECT id, name, category, description, price, image, active, stock_quantity AS stockQuantity FROM products ORDER BY id"
                 ).all().map(product => ({ ...product, active: Boolean(product.active) }));
                 sendJson(response, 200, {
                     products,
@@ -319,9 +325,21 @@ function createApp(options = {}) {
                 if (!requireManager(request, response)) return;
                 const productId = Number(productRoute[1]);
                 const body = requiredObject(await readJson(request, 8192), "Produto");
+                const existing = database.prepare(
+                    "SELECT image, stock_quantity AS stockQuantity FROM products WHERE id = ?"
+                ).get(productId);
+                if (!existing) {
+                    throw new HttpError(404, "Produto não encontrado.");
+                }
                 const name = requiredText(body.name, "Nome do produto", 100);
                 const category = requiredText(body.category, "Categoria", 50);
                 const description = requiredText(body.description, "Descrição", 500, true);
+                const image = body.image === undefined
+                    ? existing.image
+                    : requiredText(body.image, "Imagem", 300, true);
+                if (image && !/^imagens\/[A-Za-z0-9._/-]+\.(?:png|jpe?g|webp|svg)$/i.test(image)) {
+                    throw new HttpError(400, "Imagem inválida.");
+                }
                 const price = Number(body.price);
                 if (!PRODUCT_CATEGORIES.has(category)) {
                     throw new HttpError(400, "Categoria inválida.");
@@ -332,9 +350,21 @@ function createApp(options = {}) {
                 if (typeof body.active !== "boolean") {
                     throw new HttpError(400, "Disponibilidade inválida.");
                 }
+                let stockQuantity = existing.stockQuantity;
+                if (Object.prototype.hasOwnProperty.call(body, "stockQuantity")) {
+                    if (body.stockQuantity === null || body.stockQuantity === "") {
+                        stockQuantity = null;
+                    } else {
+                        stockQuantity = Number(body.stockQuantity);
+                        if (!Number.isSafeInteger(stockQuantity) || stockQuantity < 0 || stockQuantity > 99999) {
+                            throw new HttpError(400, "Quantidade de stock inválida.");
+                        }
+                    }
+                }
+                const active = body.active && stockQuantity !== 0;
                 const result = database.prepare(
-                    "UPDATE products SET name = ?, category = ?, description = ?, price = ?, active = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
-                ).run(name, category, description, price, body.active ? 1 : 0, productId);
+                    "UPDATE products SET name = ?, category = ?, description = ?, price = ?, image = ?, active = ?, stock_quantity = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
+                ).run(name, category, description, price, image, active ? 1 : 0, stockQuantity, productId);
                 if (result.changes === 0) {
                     throw new HttpError(404, "Produto não encontrado.");
                 }
@@ -344,8 +374,92 @@ function createApp(options = {}) {
                     category,
                     description,
                     price,
-                    active: body.active
+                    image,
+                    active,
+                    stockQuantity
                 });
+                return;
+            }
+
+            if (request.method === "POST" && pathname === "/api/admin/products") {
+                if (!requireManager(request, response)) return;
+                const body = requiredObject(await readJson(request, 8192), "Produto");
+                const name = requiredText(body.name, "Nome do produto", 100);
+                const category = requiredText(body.category, "Categoria", 50);
+                const description = requiredText(body.description, "Descrição", 500, true);
+                const image = requiredText(body.image || "", "Imagem", 300, true);
+                const price = Number(body.price);
+                if (!PRODUCT_CATEGORIES.has(category)) {
+                    throw new HttpError(400, "Categoria inválida.");
+                }
+                if (!Number.isSafeInteger(price) || price < 0 || price > 10000000) {
+                    throw new HttpError(400, "Preço inválido.");
+                }
+                if (image && !/^imagens\/[A-Za-z0-9._/-]+\.(?:png|jpe?g|webp|svg)$/i.test(image)) {
+                    throw new HttpError(400, "Imagem inválida.");
+                }
+                const active = typeof body.active === "boolean" ? body.active : true;
+                let stockQuantity = null;
+                if (body.stockQuantity !== undefined && body.stockQuantity !== null && body.stockQuantity !== "") {
+                    stockQuantity = Number(body.stockQuantity);
+                    if (!Number.isSafeInteger(stockQuantity) || stockQuantity < 0 || stockQuantity > 99999) {
+                        throw new HttpError(400, "Quantidade de stock inválida.");
+                    }
+                }
+                const isActive = active && stockQuantity !== 0;
+                const result = database.prepare(
+                    "INSERT INTO products (name, category, description, price, image, active, stock_quantity) VALUES (?, ?, ?, ?, ?, ?, ?)"
+                ).run(name, category, description, price, image, isActive ? 1 : 0, stockQuantity);
+                const id = Number(result.lastInsertRowid);
+                sendJson(response, 201, { id, name, category, description, price, image, active: isActive, stockQuantity });
+                return;
+            }
+
+            const uploadProductImageRoute = request.method === "POST" &&
+                pathname.match(/^\/api\/admin\/products\/(\d+)\/image$/);
+            if (uploadProductImageRoute) {
+                if (!requireManager(request, response)) return;
+                const productId = Number(uploadProductImageRoute[1]);
+                const product = database.prepare("SELECT id FROM products WHERE id = ?").get(productId);
+                if (!product) {
+                    throw new HttpError(404, "Produto não encontrado.");
+                }
+                const body = requiredObject(await readJson(request, 5 * 1024 * 1024), "Imagem");
+                const dataUrl = typeof body.dataUrl === "string" ? body.dataUrl : "";
+                const match = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/);
+                if (!match) {
+                    throw new HttpError(400, "Formato de imagem inválido.");
+                }
+                const buffer = Buffer.from(match[2], "base64");
+                if (buffer.length < 1 || buffer.length > 2 * 1024 * 1024) {
+                    throw new HttpError(400, "A imagem deve ter entre 1 byte e 2 MB.");
+                }
+                const extension = match[1] === "jpeg" || match[1] === "jpg" ? "jpg" : match[1];
+                const filename = `produto-${productId}-${randomBytes(6).toString("hex")}.${extension}`;
+                const relativePath = `imagens/${filename}`;
+                fs.writeFileSync(path.join(ROOT, "imagens", filename), buffer);
+                database.prepare(
+                    "UPDATE products SET image = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
+                ).run(relativePath, productId);
+                sendJson(response, 200, { id: productId, image: relativePath });
+                return;
+            }
+
+            const deleteProductRoute = request.method === "DELETE" &&
+                pathname.match(/^\/api\/admin\/products\/(\d+)$/);
+            if (deleteProductRoute) {
+                if (!requireManager(request, response)) return;
+                const productId = Number(deleteProductRoute[1]);
+                const existing = database.prepare("SELECT image FROM products WHERE id = ?").get(productId);
+                if (!existing) {
+                    throw new HttpError(404, "Produto não encontrado.");
+                }
+                const result = database.prepare("DELETE FROM products WHERE id = ?").run(productId);
+                if (/^imagens\/produto-[A-Za-z0-9.-]+\.(?:png|jpg|jpeg|webp)$/i.test(existing.image)) {
+                    const imagePath = path.join(ROOT, existing.image);
+                    if (fs.existsSync(imagePath)) fs.unlinkSync(imagePath);
+                }
+                sendJson(response, 200, { id: productId, deleted: true });
                 return;
             }
 
@@ -396,17 +510,21 @@ function createApp(options = {}) {
                         throw new HttpError(400, "Um produto do pedido contém dados inválidos.");
                     }
                     const product = database.prepare(
-                        "SELECT name, price FROM products WHERE id = ? AND active = 1"
+                        "SELECT name, price, stock_quantity AS stockQuantity FROM products WHERE id = ? AND active = 1"
                     ).get(productId);
                     if (!product) {
                         throw new HttpError(400, "Um produto do pedido já não está disponível.");
+                    }
+                    if (product.stockQuantity !== null && product.stockQuantity < quantity) {
+                        throw new HttpError(400, `Stock insuficiente para ${product.name}.`);
                     }
                     return {
                         productId,
                         name: product.name,
                         quantity,
                         unitPrice: product.price,
-                        details: requiredText(item.details || "", "Detalhes", 300, true)
+                        details: requiredText(item.details || "", "Detalhes", 300, true),
+                        stockQuantity: product.stockQuantity
                     };
                 });
 
@@ -422,12 +540,100 @@ function createApp(options = {}) {
                     items.forEach(item => insertItem.run(
                         orderId, item.productId, item.name, item.quantity, item.unitPrice, item.details
                     ));
+                    const decreaseStock = database.prepare(
+                        "UPDATE products SET stock_quantity = stock_quantity - ?, active = CASE WHEN stock_quantity - ? <= 0 THEN 0 ELSE active END WHERE id = ? AND stock_quantity >= ?"
+                    );
+                    for (const item of items) {
+                        if (item.stockQuantity !== null) {
+                            const stockResult = decreaseStock.run(item.quantity, item.quantity, item.productId, item.quantity);
+                            if (stockResult.changes === 0) {
+                                throw new Error("Stock insuficiente.");
+                            }
+                        }
+                    }
                     database.exec("COMMIT");
                     sendJson(response, 201, { id: orderId, status: "new" });
                 } catch (error) {
                     database.exec("ROLLBACK");
                     throw error;
                 }
+                return;
+            }
+
+            if (request.method === "GET" && pathname === "/api/admin/report") {
+                if (!requireManager(request, response)) return;
+                const from = url.searchParams.get("from") || "";
+                const to = url.searchParams.get("to") || "";
+                if ((from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) ||
+                    (to && !/^\d{4}-\d{2}-\d{2}$/.test(to))) {
+                    throw new HttpError(400, "Intervalo de datas inválido.");
+                }
+                if (from && to && from > to) {
+                    throw new HttpError(400, "A data inicial não pode ser posterior à data final.");
+                }
+                const conditions = [];
+                const parameters = [];
+                if (from) {
+                    conditions.push("substr(created_at, 1, 10) >= ?");
+                    parameters.push(from);
+                }
+                if (to) {
+                    conditions.push("substr(created_at, 1, 10) <= ?");
+                    parameters.push(to);
+                }
+                const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+                const orderCount = database.prepare(
+                    `SELECT COUNT(*) AS count FROM orders ${where}`
+                ).get(...parameters).count;
+                const completedCount = database.prepare(
+                    `SELECT COUNT(*) AS count FROM orders ${where}${where ? " AND" : "WHERE"} status = 'completed'`
+                ).get(...parameters).count;
+                const sales = database.prepare(
+                    `SELECT COALESCE(SUM(oi.quantity * oi.unit_price), 0) AS total
+                     FROM orders o JOIN order_items oi ON oi.order_id = o.id
+                     ${where.replaceAll("created_at", "o.created_at")}${where ? " AND" : "WHERE"} o.status = 'completed'`
+                ).get(...parameters).total;
+                const daily = database.prepare(
+                    `SELECT substr(o.created_at, 1, 10) AS date,
+                            COUNT(*) AS totalOrders,
+                            SUM(o.status = 'completed') AS completedOrders,
+                            COALESCE(SUM(CASE WHEN o.status = 'completed'
+                                THEN (SELECT SUM(oi.quantity * oi.unit_price)
+                                      FROM order_items oi WHERE oi.order_id = o.id)
+                                ELSE 0 END), 0) AS sales
+                     FROM orders o
+                     ${where.replaceAll("created_at", "o.created_at")}
+                     GROUP BY substr(o.created_at, 1, 10)
+                     ORDER BY date DESC`
+                ).all(...parameters);
+                const report = {
+                    from: from || null,
+                    to: to || null,
+                    orderCount,
+                    completedCount,
+                    sales: Number(sales),
+                    daily: daily.map(row => ({
+                        date: row.date,
+                        totalOrders: row.totalOrders,
+                        completedOrders: row.completedOrders,
+                        sales: Number(row.sales)
+                    }))
+                };
+                if (url.searchParams.get("format") === "csv") {
+                    const rows = [["Data", "Pedidos", "Concluidos", "Vendas (MT)"],
+                        ...report.daily.map(row => [row.date, row.totalOrders, row.completedOrders, row.sales])];
+                    const csv = rows.map(row => row.map(value =>
+                        `"${String(value).replaceAll('"', '""')}"`
+                    ).join(",")).join("\r\n");
+                    response.writeHead(200, {
+                        "Content-Type": "text/csv; charset=utf-8",
+                        "Content-Disposition": "attachment; filename=\"qmichela-relatorio.csv\"",
+                        "Cache-Control": "no-store"
+                    });
+                    response.end(csv);
+                    return;
+                }
+                sendJson(response, 200, report);
                 return;
             }
 

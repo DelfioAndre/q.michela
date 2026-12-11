@@ -33,4 +33,19 @@ Os pedidos ficam guardados em `data/orders.sqlite`. Esta pasta é local e não d
 ## Publicação e QR Code
 O GitHub Pages publica apenas ficheiros estáticos. Para receber pedidos reais, publique também o servidor Node.js num alojamento que suporte Node e armazenamento persistente. Configure `ADMIN_PASSWORD`, `DATA_DIR`, `FRONTEND_ORIGIN` (origem do menu, sem caminho) e `ordersApiBaseUrl` em `script/app.js` (endereço público do servidor, sem `/api`). O painel fica em `/manager`.
 
-Os QR Codes de mesa usam um endereço individual, por exemplo `https://seu-dominio/?mesa=4`. Depois de publicar o menu, confirme que o endereço abre a mesa certa. Os pedidos de entrega não usam QR nem mesa: exigem nome, telefone e morada e são enviados pelo WhatsApp configurado.
+Os QR Codes das mesas 1 a 4 estão na pasta `qr-codes` e abrem `https://qmichela.vercel.app/?mesa=1` até `https://qmichela.vercel.app/?mesa=4`. Depois de publicar o menu, confirme que cada endereço abre a mesa certa. Os pedidos de entrega não usam QR nem mesa: exigem nome, telefone e morada e são enviados pelo WhatsApp configurado.
+
+## Teste gratuito do servidor na Railway
+O menu está no Vercel, mas a API de pedidos deve ser publicada separadamente. A aplicação já usa a variável `PORT` da Railway e aceita `DATA_DIR` para guardar a base de dados num volume persistente.
+
+1. Na Railway, crie um projecto a partir deste repositório e use a pasta raiz. O comando de arranque é `npm start`.
+2. Adicione um volume ao serviço com o caminho de montagem `/data`.
+3. Configure as variáveis do serviço:
+   - `DATA_DIR=/data`
+   - `FRONTEND_ORIGIN=https://qmichela.vercel.app`
+   - `ADMIN_PASSWORD`: defina uma palavra-passe forte, com pelo menos 12 caracteres, directamente nas variáveis privadas da Railway. Não a guarde no repositório nem a envie por chat.
+4. Configure o healthcheck como `/api/health` e active o domínio público do serviço.
+5. Depois de obter o domínio da API, configure `ordersApiBaseUrl` em `script/app.js` com esse domínio, sem `/api` no final, e publique novamente o frontend no Vercel.
+6. Confirme que `https://DOMINIO-DA-API/api/products` devolve o menu e que `https://DOMINIO-DA-API/manager` abre o painel de gestão.
+
+O plano Free da Railway inclui actualmente um volume de 0,5 GB e até 5 USD mensais de utilização sem custo; os serviços podem suspender-se após 5–10 minutos sem actividade e acordam no próximo pedido. O serviço pode parar quando o crédito mensal acabar. Use esta configuração apenas para testes, não para receber pedidos reais. Consulte os [limites actuais do plano Free](https://docs.railway.com/pricing/free-plan).

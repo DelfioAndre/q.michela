@@ -164,6 +164,70 @@ button:focus-visible {
     color: #68777a;
 }
 
+.new-product-form {
+    display: grid;
+    gap: 12px;
+    margin-top: 14px;
+    padding: 18px;
+    border: 1px solid #e3e4da;
+    border-radius: 16px;
+    background: #fffdf8;
+}
+
+.new-product-form h3 {
+    margin: 0;
+}
+
+.report-filters,
+.report-summary {
+    display: flex;
+    gap: 12px;
+    align-items: end;
+    margin-top: 14px;
+}
+
+.report-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.report-card {
+    padding: 18px;
+    border: 1px solid #e3e4da;
+    border-radius: 16px;
+    background: #fffdf8;
+}
+
+.report-card strong {
+    display: block;
+    margin-top: 4px;
+    color: #244e57;
+    font-size: 24px;
+}
+
+.report-table {
+    margin-top: 14px;
+    overflow-x: auto;
+}
+
+.report-table table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fffdf8;
+}
+
+.report-table th,
+.report-table td {
+    padding: 10px;
+    border: 1px solid #e3e4da;
+    text-align: right;
+}
+
+.report-table th:first-child,
+.report-table td:first-child {
+    text-align: left;
+}
+
 .menu-products {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
