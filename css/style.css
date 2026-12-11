@@ -1,37 +1,37 @@
       @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&family=DM+Serif+Display:ital@0;1&display=swap');
 
       :root {
-         --g: #244e57;
-         --g-hover: #183a43;
-         --accent: #c7a95c;
-         --accent-hover: #a98a46;
-         --accent-soft: #f3ecd8;
-         --bg: #f3efe5;
-         --surface: #fffdf8;
-         --sage: #e8ece7;
-         --sage-hover: #dce4df;
-         --forest-dark: #183a43;
-         --forest-light: #3e6970;
-         --on-dark: #fffaf0;
-         --on-dark-muted: #dde5df;
-         --on-dark-soft: #e8eee9;
-         --on-dark-border: #b9c6c1;
-         --notice-text: #5f522f;
-         --notice-border: #d9c99c;
-         --disabled: #98a29f;
-         --category-text: #536268;
-         --category-border-hover: #c3b47f;
-         --add-border: #dac98f;
-         --add-border-hover: #c7a95c;
-         --image-sage: #dde6e2;
-         --image-cream: #efe8d3;
-         --shadow-soft: #183a430d;
-         --shadow-card: #183a430d;
-         --shadow-hover: #183a431c;
-         --overlay: #183a43a6;
-         --muted: #68777a;
-         --line: #e3e4da;
-         --ink: #26383b;
+         --g: #80513f;
+         --g-hover: #684031;
+         --accent: #e8b995;
+         --accent-hover: #704332;
+         --accent-soft: #fff1e5;
+         --bg: #f5e5d8;
+         --surface: #fffaf5;
+         --sage: #f4e3d6;
+         --sage-hover: #ebd0bc;
+         --forest-dark: #704332;
+         --forest-light: #9b6b53;
+         --on-dark: #fff7f0;
+         --on-dark-muted: #f2dfd0;
+         --on-dark-soft: #ffebde;
+         --on-dark-border: #d8b49d;
+         --notice-text: #704332;
+         --notice-border: #d5aa8f;
+         --disabled: #a9948e;
+         --category-text: #705a50;
+         --category-border-hover: #d2a183;
+         --add-border: #d2a183;
+         --add-border-hover: #aa7052;
+         --image-sage: #ead5c5;
+         --image-cream: #e8b995;
+         --shadow-soft: #7043320d;
+         --shadow-card: #7043320d;
+         --shadow-hover: #7043321c;
+         --overlay: #704332a6;
+         --muted: #806d64;
+         --line: #ead8c9;
+         --ink: #3d2c25;
          --font-body: "Manrope", "Segoe UI", Arial, sans-serif;
          --font-display: "DM Serif Display", "Cormorant Garamond", Georgia, serif;
       }
@@ -47,8 +47,8 @@
       body {
          margin: 0;
          background:
-            radial-gradient(circle at top, rgba(199,169,92,.10), transparent 30%),
-            linear-gradient(180deg, #faf7ef 0%, var(--bg) 100%);
+            radial-gradient(circle at top, rgba(232,185,149,.38), transparent 30%),
+            linear-gradient(180deg, #fffaf5 0%, var(--bg) 100%);
          color: var(--ink);
          font-family: var(--font-body);
          font-weight: 500;
@@ -60,12 +60,12 @@
          position: relative;
          overflow: hidden;
          background:
-            radial-gradient(circle at 88% 20%, rgba(207,178,112,.14), transparent 28%),
-            linear-gradient(120deg, #183a43 0%, #244e57 100%);
-         color: #fffaf0;
+            radial-gradient(circle at 88% 20%, rgba(232,185,149,.20), transparent 28%),
+            linear-gradient(120deg, #684031 0%, #80513f 100%);
+         color: #fff7f0;
          padding: 20px 24px 28px;
          box-shadow:
-            inset 0 -3px 0 rgba(207,178,112,.48),
+            inset 0 -3px 0 rgba(232,185,149,.52),
             inset 0 -1px 0 rgba(255,255,255,.12)
       }
 
@@ -82,13 +82,13 @@
       }
 
       .mark {
-         border: 1px solid rgba(207,178,112,.58);
+         border: 1px solid rgba(232,185,149,.58);
          border-radius: 50%;
          width: 54px;
          height: 54px;
          object-fit: cover;
          background: #fff;
-         box-shadow: 0 4px 14px rgba(7,25,29,.18)
+         box-shadow: 0 4px 14px rgba(68,39,30,.18)
       }
 
       .brand small {
@@ -96,7 +96,7 @@
          font-size: 9px;
          letter-spacing: 2.6px;
          line-height: 1.4;
-         color: #e7dfc5;
+         color: #f2dfd0;
          text-transform: uppercase
       }
 
@@ -105,7 +105,7 @@
          margin-top: 4px;
          font: 700 clamp(20px, 2.2vw, 24px)/1 var(--font-display);
          letter-spacing: 2px;
-         color: #fffaf0
+         color: #fff7f0
       }
 
       header h1 {
@@ -117,7 +117,7 @@
       }
 
       header p {
-         color: #dde5df;
+         color: #f2dfd0;
          max-width: 620px;
          font-size: 15px;
          line-height: 1.65;
@@ -140,7 +140,7 @@
          top: 14px;
          z-index: 6;
          padding: 10px 0;
-         background: linear-gradient(180deg, rgba(250, 247, 239, .96), rgba(243, 239, 229, .78));
+         background: linear-gradient(180deg, rgba(255, 250, 245, .96), rgba(248, 230, 217, .78));
          backdrop-filter: blur(8px);
          -webkit-backdrop-filter: blur(8px)
       }
@@ -148,12 +148,12 @@
       .toolbar input {
          flex: 1;
          min-width: 0;
-         border: 1px solid rgba(36,78,87,.12);
+         border: 1px solid rgba(112,67,50,.12);
          padding: 14px 16px;
          border-radius: 12px;
          font-size: 14px;
          background: rgba(255,255,255,.96);
-         box-shadow: 0 10px 22px rgba(24,58,67,.06);
+         box-shadow: 0 10px 22px rgba(112,67,50,.06);
          color: var(--ink)
       }
 
@@ -176,7 +176,7 @@
          padding: 13px 18px;
          font-weight: 800;
          letter-spacing: .02em;
-         box-shadow: 0 10px 22px rgba(52, 70, 56, .18);
+         box-shadow: 0 10px 22px rgba(112,67,50,.18);
          transition: background .2s, transform .2s, box-shadow .2s
       }
 
@@ -184,7 +184,7 @@
       .send:hover {
          background: linear-gradient(180deg, var(--g-hover), var(--g));
          transform: translateY(-1px);
-         box-shadow: 0 12px 24px rgba(52, 70, 56, .22)
+         box-shadow: 0 12px 24px rgba(112,67,50,.22)
       }
 
       .send:disabled {
@@ -202,7 +202,7 @@
          position: sticky;
          top: 78px;
          z-index: 5;
-         background: linear-gradient(180deg, rgba(250, 247, 239, .92), rgba(243, 239, 229, .72));
+         background: linear-gradient(180deg, rgba(255, 250, 245, .92), rgba(248, 230, 217, .72));
          backdrop-filter: blur(8px);
          -webkit-backdrop-filter: blur(8px)
       }
@@ -212,7 +212,7 @@
       }
 
       .cat {
-         border: 1px solid rgba(36,78,87,.12);
+         border: 1px solid rgba(112,67,50,.12);
          background: rgba(255,255,255,.7);
          border-radius: 24px;
          padding: 10px 16px;
@@ -232,7 +232,7 @@
       .cat.active {
          background: linear-gradient(180deg, var(--g), var(--g-hover));
          color: var(--on-dark);
-         box-shadow: 0 12px 18px rgba(52, 70, 56, .15)
+         box-shadow: 0 12px 18px rgba(112,67,50,.15)
       }
 
       button:focus-visible,
@@ -255,18 +255,18 @@
       }
 
       .card {
-         background: linear-gradient(180deg, rgba(255,255,255,.96), rgba(255,253,248,.96));
-         border: 1px solid rgba(36,78,87,.08);
+         background: linear-gradient(180deg, rgba(255,250,245,.96), rgba(255,241,229,.96));
+         border: 1px solid rgba(112,67,50,.08);
          border-radius: 18px;
          overflow: hidden;
-         box-shadow: 0 16px 28px rgba(52, 70, 56, .08);
+         box-shadow: 0 16px 28px rgba(112,67,50,.08);
          transition: transform .2s, box-shadow .2s, border-color .2s
       }
 
       .card:hover {
          transform: translateY(-4px);
-         box-shadow: 0 20px 34px rgba(52, 70, 56, .12);
-         border-color: rgba(52, 70, 56, .14)
+         box-shadow: 0 20px 34px rgba(112,67,50,.12);
+         border-color: rgba(112,67,50,.14)
       }
 
       .photo {
@@ -317,7 +317,7 @@
       }
 
       .add {
-         background: linear-gradient(180deg, var(--accent-soft), #ebe0c0);
+         background: linear-gradient(180deg, var(--accent-soft), #f2d9c4);
          border: 1px solid var(--add-border);
          color: var(--accent-hover);
          border-radius: 10px;
@@ -326,14 +326,14 @@
          white-space: nowrap;
          transition: background .2s, border-color .2s, transform .2s, box-shadow .2s;
          letter-spacing: .02em;
-         box-shadow: 0 8px 18px rgba(199, 169, 92, .10)
+         box-shadow: 0 8px 18px rgba(112,67,50,.10)
       }
 
       .add:hover {
-         background: linear-gradient(180deg, #f5edda, #e6d6a8);
+         background: linear-gradient(180deg, #fff5eb, #efd0b7);
          border-color: var(--add-border-hover);
          transform: translateY(-1px);
-         box-shadow: 0 10px 18px rgba(199, 169, 92, .16)
+         box-shadow: 0 10px 18px rgba(112,67,50,.16)
       }
 
       .empty {
@@ -344,8 +344,8 @@
       }
 
       .info {
-         background: linear-gradient(180deg, rgba(232,236,231,.92), rgba(232,236,231,.72));
-         border: 1px solid rgba(36,78,87,.08);
+         background: linear-gradient(180deg, rgba(244,227,214,.92), rgba(244,227,214,.72));
+         border: 1px solid rgba(112,67,50,.08);
          border-radius: 16px;
          padding: 20px;
          margin-top: 30px;
@@ -386,19 +386,19 @@
       }
 
       .overlay::backdrop {
-         background: rgba(24,58,67,.62);
+         background: rgba(68,39,30,.56);
          backdrop-filter: blur(4px)
       }
 
       .modal {
-         background: linear-gradient(180deg, rgba(255,255,255,.98), rgba(255,253,248,.98));
-         border: 1px solid rgba(36,78,87,.08);
+         background: linear-gradient(180deg, rgba(255,250,245,.98), rgba(255,241,229,.98));
+         border: 1px solid rgba(112,67,50,.08);
          border-radius: 20px;
          padding: 22px;
          width: min(580px, 100%);
          max-height: 88vh;
          overflow: auto;
-         box-shadow: 0 28px 90px rgba(24,58,67,.28);
+         box-shadow: 0 28px 90px rgba(68,39,30,.28);
       }
 
       .modalhead {
@@ -504,7 +504,7 @@
       }
 
       .qty button {
-         background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(233,236,228,.9));
+         background: linear-gradient(180deg, rgba(255,250,245,.9), rgba(244,227,214,.9));
          border: 1px solid var(--line);
          border-radius: 8px;
          width: 27px;
@@ -582,14 +582,14 @@
          left: 50%;
          bottom: 26px;
          transform: translateX(-50%) translateY(20px);
-         background: rgba(37, 54, 45, .96);
+         background: rgba(68,39,30,.96);
          color: var(--on-dark);
          padding: 10px 14px;
          border-radius: 999px;
          font-size: 12px;
          font-weight: 700;
          letter-spacing: .02em;
-         box-shadow: 0 10px 28px rgba(37, 54, 45, .2);
+         box-shadow: 0 10px 28px rgba(68,39,30,.2);
          opacity: 0;
          pointer-events: none;
          transition: opacity .2s ease, transform .2s ease
