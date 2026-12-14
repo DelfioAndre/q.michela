@@ -1,5 +1,53 @@
       @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&family=DM+Serif+Display:ital@0;1&display=swap');
 
+      @font-face {
+         font-family: "Romance Delighter";
+         src: url("fonts/romance-delighter.ttf") format("truetype");
+         font-style: normal;
+         font-weight: 400;
+         font-display: swap
+      }
+
+      @font-face {
+         font-family: "Romance Delighter";
+         src: url("fonts/romance-delighter-bold.ttf") format("truetype");
+         font-style: normal;
+         font-weight: 700;
+         font-display: swap
+      }
+
+      @font-face {
+         font-family: "Western Choice";
+         src: url("fonts/western-choice.otf") format("opentype");
+         font-style: normal;
+         font-weight: 400;
+         font-display: swap
+      }
+
+      @font-face {
+         font-family: "Create Your Lifestyle";
+         src: url("fonts/create-your-lifestyle.ttf") format("truetype");
+         font-style: normal;
+         font-weight: 400;
+         font-display: swap
+      }
+
+      @font-face {
+         font-family: "Stardust Christmas";
+         src: url("fonts/stardust-christmas.ttf") format("truetype");
+         font-style: normal;
+         font-weight: 400;
+         font-display: swap
+      }
+
+      @font-face {
+         font-family: "Paint Brush Script";
+         src: url("fonts/paint-brush-script.woff2") format("woff2");
+         font-style: normal;
+         font-weight: 400;
+         font-display: swap
+      }
+
       :root {
          --g: #80513f;
          --g-hover: #684031;
@@ -33,7 +81,9 @@
          --line: #ead8c9;
          --ink: #3d2c25;
          --font-body: "Manrope", "Segoe UI", Arial, sans-serif;
-         --font-display: "DM Serif Display", "Cormorant Garamond", Georgia, serif;
+         --font-display: "Romance Delighter", "DM Serif Display", "Cormorant Garamond", Georgia, serif;
+         --font-hero: "Western Choice", "Romance Delighter", "DM Serif Display", Georgia, serif;
+         --font-brand: "Create Your Lifestyle", "Romance Delighter", cursive;
       }
 
       * {
@@ -103,14 +153,14 @@
       .brand strong {
          display: block;
          margin-top: 4px;
-         font: 700 clamp(20px, 2.2vw, 24px)/1 var(--font-display);
-         letter-spacing: 2px;
+         font: 700 clamp(32px, 3.8vw, 42px)/1 var(--font-brand);
+         letter-spacing: 1.5px;
          color: #fff7f0
       }
 
       header h1 {
          max-width: 760px;
-         font: 700 clamp(34px, 4.6vw, 48px)/1.02 var(--font-display);
+         font: 400 clamp(34px, 4.6vw, 48px)/1.02 var(--font-hero);
          letter-spacing: -.8px;
          margin: 24px 0 8px;
          text-wrap: balance

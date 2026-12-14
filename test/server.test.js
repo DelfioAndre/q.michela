@@ -267,6 +267,24 @@ test("manager page is served by the order system", async () => {
     assert.match(await response.text(), /Sistema do Gerente/);
 });
 
+test("menu font files are served by the order system", async () => {
+    const fonts = [
+        ["/css/fonts/romance-delighter.ttf", "font/ttf"],
+        ["/css/fonts/romance-delighter-bold.ttf", "font/ttf"],
+        ["/css/fonts/western-choice.otf", "font/otf"],
+        ["/css/fonts/create-your-lifestyle.ttf", "font/ttf"],
+        ["/css/fonts/stardust-christmas.ttf", "font/ttf"],
+        ["/css/fonts/paint-brush-script.woff2", "font/woff2"]
+    ];
+
+    for (const [pathname, contentType] of fonts) {
+        const response = await fetch(`${baseUrl}${pathname}`);
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get("content-type"), contentType);
+        assert.ok((await response.arrayBuffer()).byteLength > 0);
+    }
+});
+
 test("manager can edit current products and control their availability", async () => {
     const denied = await fetch(`${baseUrl}/api/admin/products`);
     assert.equal(denied.status, 401);
