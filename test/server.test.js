@@ -13,7 +13,8 @@ before(async () => {
     temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "qmichela-orders-"));
     server = createApp({
         adminPassword: "test-password-123",
-        databasePath: path.join(temporaryDirectory, "orders.sqlite")
+        databasePath: path.join(temporaryDirectory, "orders.sqlite"),
+        allowedOrigins: ["https://frontend.example"]
     });
     await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
     baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -22,6 +23,20 @@ before(async () => {
 after(async () => {
     await new Promise(resolve => server.close(resolve));
     fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+});
+
+test("manager login accepts its HTTPS origin behind a proxy", async () => {
+    const origin = `https://${new URL(baseUrl).host}`;
+    const login = await fetch(`${baseUrl}/api/admin/login`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            Origin: origin,
+            "X-Forwarded-Proto": "https"
+        },
+        body: JSON.stringify({ password: "test-password-123" })
+    });
+    assert.equal(login.status, 200);
 });
 
 test("mesa orders are stored and can be managed after login", async () => {

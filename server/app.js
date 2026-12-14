@@ -199,7 +199,10 @@ function createApp(options = {}) {
     function setCors(request, response) {
         const origin = request.headers.origin;
         const host = request.headers.host;
-        const protocol = request.socket && request.socket.encrypted ? "https" : "http";
+        const forwardedProtocol = request.headers["x-forwarded-proto"];
+        const protocol = forwardedProtocol
+            ? forwardedProtocol.split(",")[0].trim()
+            : (request.socket && request.socket.encrypted ? "https" : "http");
         const sameOrigin = host ? `${protocol}://${host}` : "";
         if (origin && allowedOrigins.size > 0 && !allowedOrigins.has(origin) && origin !== sameOrigin) {
             sendJson(response, 403, { error: "Origem não autorizada." });
