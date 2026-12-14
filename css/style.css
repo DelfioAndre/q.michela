@@ -153,8 +153,8 @@
       .brand strong {
          display: block;
          margin-top: 4px;
-         font: 700 clamp(32px, 3.8vw, 42px)/1 var(--font-brand);
-         letter-spacing: 1.5px;
+         font: 700 clamp(36px, 4.4vw, 48px)/1 var(--font-brand);
+         letter-spacing: 2px;
          color: #fff7f0
       }
 
