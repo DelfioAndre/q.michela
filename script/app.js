@@ -1,7 +1,7 @@
 
 /* CONFIGURAR: inserir o WhatsApp oficial no formato 258XXXXXXXXX.
    Os preços iniciais do catálogo ficam a confirmar. */
-const CONFIG = { whatsapp: "258846825006", currency: "MT", ordersApiBaseUrl: "" };
+const CONFIG = { whatsapp: "258846825006", currency: "MT", ordersApiBaseUrl: "https://qmichela-production.up.railway.app" };
 const CATEGORIES = ["Todos", "Prato do dia", "Petiscos", "Entradas", "Mariscos", "Refeições", "Salgados", "Bebidas", "Coquetéis", "Sobremesas"];
 let PRODUCTS = [];
 let category = "Todos", cart = {}, itemDetails = {}; const $ = id => document.getElementById(id), cats = CATEGORIES;
